@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recta · Juego de Inecuaciones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0c0f17;
+    --panel:#141a26;
+    --panel-2:#1b2331;
+    --line:#2b3445;
+    --paper:#e9eef5;
+    --muted:#7e8aa0;
+    --accent:#aef359;     /* solución / shading */
+    --accent-dim:rgba(174,243,89,.16);
+    --pink:#ff4d8d;       /* punto frontera */
+    --blue:#5b8bff;
+    --amber:#ffc24b;
+    --bad:#ff5d73;
+    --good:#aef359;
+    --r:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Inter",system-ui,sans-serif;
+    color:var(--paper);
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(91,139,255,.12), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(174,243,89,.08), transparent 55%),
+      var(--ink);
+    background-attachment:fixed;
+    min-height:100%;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* faint graph-paper grid */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+    background-size:28px 28px;
+    mask-image:radial-gradient(circle at 50% 35%,#000 55%,transparent 100%);
+  }
+  .wrap{position:relative;z-index:1;max-width:780px;margin:0 auto;padding:28px 20px 64px}
+
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .glyph{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:26px;color:var(--ink);
+    background:var(--accent);width:42px;height:42px;border-radius:11px;display:grid;place-items:center;
+    box-shadow:0 0 0 1px rgba(0,0,0,.2), 0 8px 22px rgba(174,243,89,.25)}
+  h1{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:22px;letter-spacing:-.02em;line-height:1}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:3px;letter-spacing:.01em}
+
+  .scoreboard{display:flex;gap:10px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 13px;min-width:64px;text-align:center}
+  .stat .k{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:19px;line-height:1}
+  .stat .l{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-top:3px}
+  .stat.streak .k{color:var(--amber)}
+
+  .levels{display:flex;gap:8px;margin-bottom:18px}
+  .lvl{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:13.5px;padding:11px;border-radius:12px;
+    cursor:pointer;transition:.18s;letter-spacing:.01em}
+  .lvl:hover{border-color:#3a465c;color:var(--paper)}
+  .lvl.on{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+  .lvl .h{font-size:10px;display:block;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:.1em}
+
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel-2));border:1px solid var(--line);
+    border-radius:var(--r);padding:24px;box-shadow:0 24px 60px -28px rgba(0,0,0,.7)}
+
+  .prompt-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.18em;color:var(--muted)}
+  .qn{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--muted)}
+
+  .ineq{font-family:"JetBrains Mono",monospace;font-weight:700;
+    font-size:clamp(30px,8vw,46px);letter-spacing:.01em;line-height:1.1;margin:6px 0 4px}
+  .ineq .op{color:var(--accent)}
+  .ineq .var{color:var(--blue)}
+  .hint{font-size:13px;color:var(--muted);margin-bottom:18px}
+
+  /* number line */
+  .nl-shell{background:#0a0d14;border:1px solid var(--line);border-radius:14px;padding:18px 10px 8px;
+    position:relative;overflow:hidden}
+  svg{display:block;width:100%;height:140px;touch-action:none;cursor:pointer}
+  .axis{stroke:#3a465c;stroke-width:2}
+  .tick{stroke:#37425a;stroke-width:1.5}
+  .tick.major{stroke:#4a5878}
+  .tlabel{fill:var(--muted);font-family:"JetBrains Mono",monospace;font-size:12px;text-anchor:middle}
+  .arrowhead{fill:#3a465c}
+  .region{stroke:var(--accent);stroke-width:7;stroke-linecap:round;filter:drop-shadow(0 0 7px rgba(174,243,89,.45))}
+  .reg-arrow{fill:var(--accent);filter:drop-shadow(0 0 6px rgba(174,243,89,.4))}
+  .handle{cursor:grab}
+  .handle:active{cursor:grabbing}
+  .hpt-open{fill:#0a0d14;stroke:var(--pink);stroke-width:3.5}
+  .hpt-closed{fill:var(--pink);stroke:var(--pink);stroke-width:3.5}
+  .hpt-ring{fill:rgba(255,77,141,.0);stroke:rgba(255,77,141,.35);stroke-width:1.5}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+  .seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:var(--muted);font-family:"JetBrains Mono",monospace;
+    font-weight:700;font-size:15px;padding:10px 15px;cursor:pointer;transition:.15s}
+  .seg button:hover{color:var(--paper)}
+  .seg button.on{background:var(--pink);color:#fff}
+  .seg.dir button.on{background:var(--accent);color:var(--ink)}
+  .seg-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;align-self:center;margin-right:2px}
+  .ctl-group{display:flex;align-items:center;gap:7px}
+
+  .actions{display:flex;gap:10px;margin-top:20px}
+  .btn{flex:1;border:0;border-radius:12px;padding:15px;font-family:"Space Grotesk",sans-serif;
+    font-weight:700;font-size:15px;cursor:pointer;transition:.16s;letter-spacing:.01em}
+  .btn-primary{background:var(--accent);color:var(--ink);box-shadow:0 10px 26px -10px rgba(174,243,89,.6)}
+  .btn-primary:hover{transform:translateY(-1px)}
+  .btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn-ghost{flex:0 0 auto;background:transparent;border:1px solid var(--line);color:var(--muted);padding:15px 20px}
+  .btn-ghost:hover{color:var(--paper);border-color:#3a465c}
+
+  /* feedback */
+  .feedback{margin-top:18px;border-radius:14px;border:1px solid var(--line);overflow:hidden;
+    max-height:0;opacity:0;transition:.3s ease;padding:0 18px}
+  .feedback.show{max-height:520px;opacity:1;padding:18px}
+  .feedback.ok{border-color:rgba(174,243,89,.4);background:rgba(174,243,89,.06)}
+  .feedback.no{border-color:rgba(255,93,115,.4);background:rgba(255,93,115,.06)}
+  .fb-head{display:flex;align-items:center;gap:10px;font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:17px}
+  .fb-head.ok{color:var(--good)} .fb-head.no{color:var(--bad)}
+  .badge{font-family:"JetBrains Mono",monospace;font-size:12px;font-weight:700;padding:3px 9px;border-radius:7px;
+    background:var(--panel);border:1px solid var(--line);color:var(--paper)}
+  .steps{margin-top:12px;display:grid;gap:7px}
+  .step{display:flex;gap:11px;font-family:"JetBrains Mono",monospace;font-size:14px;align-items:baseline}
+  .step .n{color:var(--accent);font-weight:700;flex:0 0 auto}
+  .step .t{color:#c7d0de}
+  .step .why{color:var(--muted);font-family:"Inter",sans-serif;font-size:12px}
+  .sol{margin-top:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .sol .lab{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+  .sol code{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--accent);
+    background:rgba(174,243,89,.1);padding:4px 9px;border-radius:7px;font-size:14px}
+
+  footer{margin-top:22px;text-align:center;color:var(--muted);font-size:12px;line-height:1.6}
+  .legend{display:inline-flex;gap:16px;flex-wrap:wrap;justify-content:center}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:11px;height:11px;border-radius:50%}
+  .dot.acc{background:var(--accent)} .dot.pk{background:var(--pink)}
+
+  @media (max-width:520px){
+    .card{padding:18px}
+    .scoreboard{width:100%;justify-content:space-between}
+    .controls{gap:8px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="glyph">≤</div>
+      <div>
+        <h1>Recta</h1>
+        <div class="sub">Resuelve la inecuación · marca la solución en la recta</div>
+      </div>
+    </div>
+    <div class="scoreboard">
+      <div class="stat"><div class="k" id="score">0</div><div class="l">Puntos</div></div>
+      <div class="stat streak"><div class="k" id="streak">0</div><div class="l">Racha</div></div>
+    </div>
+  </header>
+
+  <div class="levels" id="levels">
+    <button class="lvl on" data-lvl="0"><span class="h">Nivel 1</span>Fácil</button>
+    <button class="lvl" data-lvl="1"><span class="h">Nivel 2</span>Medio</button>
+    <button class="lvl" data-lvl="2"><span class="h">Nivel 3</span>Difícil</button>
+  </div>
+
+  <div class="card">
+    <div class="prompt-row">
+      <span class="eyebrow" id="eyebrow">Resuelve para x</span>
+      <span class="qn" id="qnum">Ronda 1</span>
+    </div>
+    <div class="ineq" id="ineq"></div>
+    <div class="hint" id="hint"></div>
+
+    <div class="nl-shell">
+      <svg id="nl" viewBox="0 0 700 140" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+
+    <div class="controls" id="controls"></div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="check">Comprobar</button>
+      <button class="btn btn-ghost" id="next" style="display:none">Siguiente →</button>
+      <button class="btn btn-ghost" id="skip">Saltar</button>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <footer>
+    <div class="legend">
+      <span><i class="dot acc"></i> región solución</span>
+      <span><i class="dot pk"></i> punto frontera (● cerrado / ○ abierto)</span>
+    </div>
+    <div style="margin-top:8px">Toca la recta para mover un punto. Ajusta abierto/cerrado y la dirección abajo.</div>
+  </footer>
+</div>
+
+<script>
+/* ---------- utilidades ---------- */
+const rnd = (a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const pick = arr=>arr[rnd(0,arr.length-1)];
+const OPS = {lt:'<', le:'≤', gt:'>', ge:'≥'};
+const flip = {lt:'gt', gt:'lt', le:'ge', ge:'le'};
+function frac(n){ return Number.isInteger(n)?String(n):(Math.round(n*100)/100); }
+
+/* ---------- estado ---------- */
+let level=0, round=1, score=0, streak=0, answered=false;
+let problem=null;          // {kind, ...answer, text, steps, domain, intervalNotation, setNotation}
+let player=null;           // estado del jugador en la recta
+
+/* ---------- generadores ----------
+   Modelo de respuesta:
+   ray:      {kind:'ray', b, dir:'left'|'right', closed}
+   interval: {kind:'interval', a, b, closedA, closedB}   (sombrea entre a y b)
+*/
+function genEasy(){
+  // a·x + b OP c,  a>0  ->  x OP x0
+  const dom=[-7,7];
+  const x0=rnd(-5,5);
+  const a=pick([2,3,4,5]);
+  const b=rnd(-6,6);
+  const c=a*x0+b;
+  const op=pick(['lt','le','gt','ge']);
+  const bsign = b>=0?`+ ${b}`:`- ${-b}`;
+  const text=`${a}<span class="var">x</span> ${b!==0?bsign+' ':''}<span class="op">${OPS[op]}</span> ${c}`;
+  const dir=(op==='lt'||op==='le')?'left':'right';
+  const closed=(op==='le'||op==='ge');
+  const steps=[];
+  if(b!==0) steps.push([`${a}x ${OPS[op]} ${c-b}`, `Resta ${b>=0?b:`(${b})`} en ambos lados`]);
+  steps.push([`x ${OPS[op]} ${x0}`, `Divide entre ${a} (positivo: el signo no cambia)`]);
+  return finalize({kind:'ray',b:x0,dir,closed}, text, dom, steps, op, x0);
+}
+
+function genMedium(){
+  const dom=[-7,7];
+  if(Math.random()<0.5){
+    // coeficiente negativo -> el signo se invierte
+    const x0=rnd(-5,5);
+    const a=pick([-2,-3,-4]);
+    const b=rnd(-6,6);
+    const c=a*x0+b;
+    const op=pick(['lt','le','gt','ge']);
+    const fop=flip[op];
+    const bsign=b>=0?`+ ${b}`:`- ${-b}`;
+    const text=`${a}<span class="var">x</span> ${b!==0?bsign+' ':''}<span class="op">${OPS[op]}</span> ${c}`;
+    const dir=(fop==='lt'||fop==='le')?'left':'right';
+    const closed=(fop==='le'||fop==='ge');
+    const steps=[];
+    if(b!==0) steps.push([`${a}x ${OPS[op]} ${c-b}`, `Resta ${b>=0?b:`(${b})`}`]);
+    steps.push([`x ${OPS[fop]} ${x0}`, `Divide entre ${a} (negativo: ¡invierte el signo!)`]);
+    return finalize({kind:'ray',b:x0,dir,closed}, text, dom, steps, fop, x0);
+  } else {
+    // variable en ambos lados:  m x + p OP n x + q
+    const x0=rnd(-4,5);
+    let m=rnd(2,5), n=rnd(-2,3);
+    if(m===n) n=m+1;
+    const p=rnd(-5,5);
+    const q=(m-n)*x0+p;
+    const op=pick(['lt','le','gt','ge']);
+    const d=m-n;
+    const eop = d>0?op:flip[op];
+    const ps=p>=0?`+ ${p}`:`- ${-p}`;
+    const qs=q>=0?`+ ${q}`:`- ${-q}`;
+    const text=`${m}<span class="var">x</span> ${p!==0?ps:''} <span class="op">${OPS[op]}</span> ${n}<span class="var">x</span> ${q!==0?qs:''}`;
+    const dir=(eop==='lt'||eop==='le')?'left':'right';
+    const closed=(eop==='le'||eop==='ge');
+    const steps=[
+      [`${d}x ${OPS[op]} ${q-p}`, `Pasa las x a la izquierda y los números a la derecha`],
+      [`x ${OPS[eop]} ${x0}`, `Divide entre ${d}${d<0?' (negativo: invierte el signo)':''}`]
+    ];
+    return finalize({kind:'ray',b:x0,dir,closed}, text, dom, steps, eop, x0);
+  }
+}
+
+function genHard(){
+  // inecuación doble (compuesta):  L  OP1  a x + b  OP2  U   -> intervalo
+  const dom=[-8,8];
+  let a1=rnd(-3,3); if(a1<2) a1=2;          // a positivo 2..3
+  const b=rnd(-4,4);
+  let xa=rnd(-5,1), xb=xa+rnd(2,4);
+  const L=a1*xa+b, U=a1*xb+b;
+  const o1=pick(['lt','le']);  // L o1 (ax+b)
+  const o2=pick(['lt','le']);  // (ax+b) o2 U
+  const bsign=b>=0?`+ ${b}`:`- ${-b}`;
+  const text=`${L} <span class="op">${OPS[o1]}</span> ${a1}<span class="var">x</span> ${b!==0?bsign:''} <span class="op">${OPS[o2]}</span> ${U}`;
+  // o1 sobre L: L < ax+b  -> a la izquierda de a es estricto/no estricto = o1
+  const closedA=(o1==='le');
+  const closedB=(o2==='le');
+  const steps=[
+    [`${L-b} ${OPS[o1]} ${a1}x ${OPS[o2]} ${U-b}`, `Resta ${b>=0?b:`(${b})`} en las tres partes`],
+    [`${xa} ${OPS[o1]} x ${OPS[o2]} ${xb}`, `Divide entre ${a1} (positivo) en las tres partes`]
+  ];
+  const ans={kind:'interval',a:xa,b:xb,closedA,closedB};
+  problem = {
+    ...ans, text, domain:dom, steps,
+    intervalNotation: `${closedA?'[':'('}${xa}, ${xb}${closedB?']':')'}`,
+    setNotation: `{ x ∈ ℝ : ${xa} ${OPS[o1]} x ${OPS[o2]} ${xb} }`
+  };
+  return problem;
+}
+
+function finalize(ans, text, dom, steps, op, x0){
+  problem = {
+    ...ans, text, domain:dom, steps,
+    intervalNotation: rayInterval(op,x0),
+    setNotation: `{ x ∈ ℝ : x ${OPS[op]} ${x0} }`
+  };
+  return problem;
+}
+function rayInterval(op,x0){
+  if(op==='lt') return `(−∞, ${x0})`;
+  if(op==='le') return `(−∞, ${x0}]`;
+  if(op==='gt') return `(${x0}, +∞)`;
+  return `[${x0}, +∞)`;
+}
+
+/* ---------- recta numérica (SVG) ---------- */
+const NL = {x0:40, x1:660, y:78};
+function xToPx(x,dom){ return NL.x0 + (x-dom[0])/(dom[1]-dom[0])*(NL.x1-NL.x0); }
+function pxToX(px,dom){ return Math.round(dom[0] + (px-NL.x0)/(NL.x1-NL.x0)*(dom[1]-dom[0])); }
+
+function buildPlayer(){
+  const dom=problem.domain;
+  if(problem.kind==='ray'){
+    player={kind:'ray', b:0, dir:'right', closed:false, active:0};
+  }else{
+    player={kind:'interval', a:Math.round((dom[0]+dom[1])/2)-1, b:Math.round((dom[0]+dom[1])/2)+1,
+            closedA:false, closedB:false, active:0};
+  }
+}
+
+function drawNL(){
+  const dom=problem.domain;
+  const svg=document.getElementById('nl');
+  let s='';
+  // eje
+  s+=`<line class="axis" x1="${NL.x0-14}" y1="${NL.y}" x2="${NL.x1+14}" y2="${NL.y}"/>`;
+  s+=`<polygon class="arrowhead" points="${NL.x1+14},${NL.y} ${NL.x1+4},${NL.y-6} ${NL.x1+4},${NL.y+6}"/>`;
+  s+=`<polygon class="arrowhead" points="${NL.x0-14},${NL.y} ${NL.x0-4},${NL.y-6} ${NL.x0-4},${NL.y+6}"/>`;
+  // ticks
+  for(let x=dom[0];x<=dom[1];x++){
+    const px=xToPx(x,dom), major=(x%1===0);
+    s+=`<line class="tick ${major?'major':''}" x1="${px}" y1="${NL.y-7}" x2="${px}" y2="${NL.y+7}"/>`;
+    s+=`<text class="tlabel" x="${px}" y="${NL.y+26}">${x}</text>`;
+  }
+  // región del jugador
+  s+=playerRegion(dom);
+  svg.innerHTML=s;
+  bindHandles();
+}
+
+function playerRegion(dom){
+  let s='';
+  const y=NL.y;
+  if(player.kind==='ray'){
+    const bx=xToPx(player.b,dom);
+    if(player.dir==='left'){
+      s+=`<line class="region" x1="${NL.x0-6}" y1="${y}" x2="${bx}" y2="${y}"/>`;
+      s+=`<polygon class="reg-arrow" points="${NL.x0-16},${y} ${NL.x0-4},${y-7} ${NL.x0-4},${y+7}"/>`;
+    }else{
+      s+=`<line class="region" x1="${bx}" y1="${y}" x2="${NL.x1+6}" y2="${y}"/>`;
+      s+=`<polygon class="reg-arrow" points="${NL.x1+16},${y} ${NL.x1+4},${y-7} ${NL.x1+4},${y+7}"/>`;
+    }
+    s+=handleSVG(bx,y,player.closed,0,true);
+  }else{
+    const ax=xToPx(player.a,dom), bx=xToPx(player.b,dom);
+    const lo=Math.min(ax,bx), hi=Math.max(ax,bx);
+    s+=`<line class="region" x1="${lo}" y1="${y}" x2="${hi}" y2="${y}"/>`;
+    s+=handleSVG(ax,y,player.closedA,0,player.active===0);
+    s+=handleSVG(bx,y,player.closedB,1,player.active===1);
+  }
+  return s;
+}
+function handleSVG(px,y,closed,idx,activeRing){
+  let s='';
+  if(activeRing) s+=`<circle class="hpt-ring" cx="${px}" cy="${y}" r="16"/>`;
+  s+=`<circle class="handle ${closed?'hpt-closed':'hpt-open'}" data-h="${idx}" cx="${px}" cy="${y}" r="9"/>`;
+  return s;
+}
+
+/* arrastrar / tocar */
+let dragging=null;
+function bindHandles(){
+  const svg=document.getElementById('nl');
+  svg.querySelectorAll('.handle').forEach(h=>{
+    h.addEventListener('pointerdown',e=>{
+      if(answered) return;
+      dragging=parseInt(h.dataset.h);
+      player.active=dragging;
+      h.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+  });
+}
+function svgX(e){
+  const svg=document.getElementById('nl');
+  const r=svg.getBoundingClientRect();
+  const vbW=700;
+  return (e.clientX-r.left)/r.width*vbW;
+}
+document.getElementById('nl').addEventListener('pointermove',e=>{
+  if(dragging===null||answered) return;
+  moveActive(svgX(e));
+});
+window.addEventListener('pointerup',()=>{dragging=null;});
+document.getElementById('nl').addEventListener('pointerdown',e=>{
+  if(answered||dragging!==null) return;
+  // tocar la recta = mover el punto activo a la posición más cercana
+  moveActive(svgX(e));
+});
+function moveActive(px){
+  const dom=problem.domain;
+  let x=pxToX(px,dom);
+  x=Math.max(dom[0],Math.min(dom[1],x));
+  if(player.kind==='ray'){ player.b=x; }
+  else{
+    if(player.active===0) player.a=x; else player.b=x;
+  }
+  drawNL();
+}
+
+/* ---------- controles ---------- */
+function renderControls(){
+  const c=document.getElementById('controls');
+  if(player.kind==='ray'){
+    c.innerHTML=`
+      <div class="ctl-group">
+        <span class="seg-label">Punto</span>
+        <div class="seg" id="seg-pt">
+          <button data-pt="open">○ abierto</button>
+          <button data-pt="closed">● cerrado</button>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span class="seg-label">Región</span>
+        <div class="seg dir" id="seg-dir">
+          <button data-dir="left">x &lt; ←</button>
+          <button data-dir="right">→ x &gt;</button>
+        </div>
+      </div>`;
+  }else{
+    c.innerHTML=`
+      <div class="ctl-group">
+        <span class="seg-label">Activo</span>
+        <div class="seg dir" id="seg-active">
+          <button data-act="0">punto A</button>
+          <button data-act="1">punto B</button>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span class="seg-label">A</span>
+        <div class="seg" id="seg-a">
+          <button data-a="open">○</button><button data-a="closed">●</button>
+        </div>
+      </div>
+      <div class="ctl-group">
+        <span class="seg-label">B</span>
+        <div class="seg" id="seg-b">
+          <button data-b="open">○</button><button data-b="closed">●</button>
+        </div>
+      </div>`;
+  }
+  syncControls();
+  c.querySelectorAll('button').forEach(btn=>btn.addEventListener('click',()=>{
+    if(answered) return;
+    const d=btn.dataset;
+    if(d.pt) player.closed=(d.pt==='closed');
+    if(d.dir) player.dir=d.dir;
+    if(d.act!==undefined) player.active=parseInt(d.act);
+    if(d.a) player.closedA=(d.a==='closed');
+    if(d.b) player.closedB=(d.b==='closed');
+    syncControls(); drawNL();
+  }));
+}
+function syncControls(){
+  const set=(id,sel,on)=>{const el=document.querySelector(id);if(el)el.querySelectorAll('button').forEach(b=>b.classList.toggle('on',sel(b)));};
+  if(player.kind==='ray'){
+    set('#seg-pt',b=> (b.dataset.pt==='closed')===player.closed);
+    set('#seg-dir',b=> b.dataset.dir===player.dir);
+  }else{
+    set('#seg-active',b=> parseInt(b.dataset.act)===player.active);
+    set('#seg-a',b=> (b.dataset.a==='closed')===player.closedA);
+    set('#seg-b',b=> (b.dataset.b==='closed')===player.closedB);
+  }
+}
+
+/* ---------- flujo de juego ---------- */
+const GEN=[genEasy,genMedium,genHard];
+const HINTS=[
+  "Despeja x: suma/resta y luego divide. Marca el punto y sombrea.",
+  "Ojo: dividir entre un número negativo invierte el signo de la desigualdad.",
+  "Inecuación doble → la solución es un intervalo. Coloca los dos extremos."
+];
+
+function newRound(){
+  answered=false;
+  problem=GEN[level]();
+  buildPlayer();
+  document.getElementById('ineq').innerHTML=problem.text;
+  document.getElementById('hint').textContent=HINTS[level];
+  document.getElementById('qnum').textContent='Ronda '+round;
+  const fb=document.getElementById('feedback'); fb.className='feedback'; fb.innerHTML='';
+  document.getElementById('check').style.display=''; document.getElementById('check').disabled=false;
+  document.getElementById('next').style.display='none';
+  document.getElementById('skip').style.display='';
+  renderControls();
+  drawNL();
+}
+
+function evaluate(){
+  if(player.kind==='ray'){
+    return player.b===problem.b && player.dir===problem.dir && player.closed===problem.closed;
+  }else{
+    const pa=Math.min(player.a,player.b), pb=Math.max(player.a,player.b);
+    // emparejar inclusividades con el orden correcto
+    let ca,cb;
+    if(player.a<=player.b){ ca=player.closedA; cb=player.closedB; }
+    else { ca=player.closedB; cb=player.closedA; }
+    return pa===problem.a && pb===problem.b && ca===problem.closedA && cb===problem.closedB;
+  }
+}
+
+function showFeedback(correct){
+  answered=true;
+  document.getElementById('check').style.display='none';
+  document.getElementById('skip').style.display='none';
+  document.getElementById('next').style.display='';
+  // mostrar la solución correcta en la recta
+  player = (problem.kind==='ray')
+    ? {kind:'ray',b:problem.b,dir:problem.dir,closed:problem.closed,active:0}
+    : {kind:'interval',a:problem.a,b:problem.b,closedA:problem.closedA,closedB:problem.closedB,active:0};
+  drawNL(); syncControls();
+
+  if(correct){ const pts=(level+1)*10; score+=pts; streak++; }
+  else { streak=0; }
+  document.getElementById('score').textContent=score;
+  document.getElementById('streak').textContent=streak;
+
+  const stepsHTML=problem.steps.map((st,i)=>
+    `<div class="step"><span class="n">${i+1}.</span><span class="t">${st[0]}</span><span class="why">— ${st[1]}</span></div>`
+  ).join('');
+
+  const fb=document.getElementById('feedback');
+  fb.className='feedback show '+(correct?'ok':'no');
+  fb.innerHTML=`
+    <div class="fb-head ${correct?'ok':'no'}">
+      ${correct?'✓ ¡Correcto!':'✗ No del todo'}
+      <span class="badge">${correct?'+'+(level+1)*10+' pts':'racha reiniciada'}</span>
+    </div>
+    <div class="steps">${stepsHTML}</div>
+    <div class="sol">
+      <span class="lab">Intervalo</span><code>${problem.intervalNotation}</code>
+      <span class="lab">Conjunto</span><code>${problem.setNotation}</code>
+    </div>`;
+}
+
+/* ---------- eventos ---------- */
+document.getElementById('check').addEventListener('click',()=>{ if(!answered) showFeedback(evaluate()); });
+document.getElementById('next').addEventListener('click',()=>{ round++; newRound(); });
+document.getElementById('skip').addEventListener('click',()=>{ streak=0;
+  document.getElementById('streak').textContent=streak; round++; newRound(); });
+document.querySelectorAll('.lvl').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.lvl').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); level=parseInt(b.dataset.lvl); round=1; newRound();
+}));
+
+/* ---------- arranque ---------- */
+newRound();
+</script>
+</body>
+</html>
